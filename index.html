@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* 배치: 넓은 화면은 왼쪽 품목 목록 + 오른쪽 숫자판·입력·기록, 좁은 화면은 한 줄로 쌓고 품목은 가로로 넘겨 고른다 */
+/* 배치: 가운데 한 줄. 남은 수량을 가장 크게, 그 아래 입력, 최근 기록. 자주 안 쓰는 것은 "더 보기"에 접는다 */
 :root {
   --bg: #eef2f5;
   --surface: #ffffff;
@@ -89,39 +89,36 @@ button { cursor: pointer; }
 .sync.bad::before { background: var(--warn); }
 
 .app {
-  display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
-  gap: 20px;
-  max-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 14px 14px 28px;
 }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-.note { padding: 20px; grid-column: 1 / -1; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.note { padding: 20px; }
 .note h2 { margin: 0 0 6px; font-size: 18px; }
 .note p { margin: 0; color: var(--muted); }
 
-/* 품목 목록 */
-.side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.side h2 { margin: 4px 2px 0; font-size: 15px; color: var(--muted); font-weight: 600; }
-.item-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* 품목 고르기 (품목이 둘 이상일 때만 보인다) */
+.item-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
 .item-btn {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 10px;
+  flex: 0 0 auto;
+  display: flex;
   align-items: baseline;
-  text-align: left;
-  min-height: 60px;
-  padding: 10px 12px;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 260px;
+  padding: 8px 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 999px;
 }
-.item-btn .nm { font-weight: 600; overflow-wrap: anywhere; }
-.item-btn .lf { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-.item-btn .sm { grid-column: 1 / -1; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.item-btn[aria-current="true"] { border-color: var(--accent); background: var(--soft); box-shadow: inset 4px 0 0 var(--accent); }
-.item-btn.done .lf { color: var(--good); }
+.item-btn .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-btn .lf { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item-btn[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.item-btn[aria-current="true"] .lf { color: var(--on-accent); opacity: .9; }
 
 .btn {
   min-height: 46px;
@@ -135,41 +132,54 @@ button { cursor: pointer; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger { color: var(--warn); }
-.btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 500; }
+.btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; font-weight: 500; }
 
-/* 작업 영역 */
 .work { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.head h1 { margin: 0 auto 0 0; font-family: var(--font-display); font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
 
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.tile { padding: 12px 10px 14px; text-align: center; min-width: 0; }
-.tile .cap { font-size: 14px; font-weight: 600; color: var(--muted); }
-.tile .num {
+/* 남은 수량: 화면에서 가장 큰 숫자 */
+.hero {
+  padding: 16px 18px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 14px;
+  text-align: center;
+}
+.hero.done { background: var(--good); }
+.hero h1 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.hero .cap { margin-top: 10px; font-size: 16px; opacity: .9; }
+.hero .num {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(30px, 5.4vw, 54px);
-  line-height: 1.15;
+  font-size: clamp(64px, 19vw, 124px);
+  line-height: 1.08;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
-.tile .sub { font-size: 14px; color: var(--muted); }
-.tile.left { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.tile.left .cap, .tile.left .sub { color: var(--on-accent); opacity: .88; }
-.tile.left.done { background: var(--good); border-color: var(--good); }
-button.tile { font: inherit; color: inherit; }
-
-.bar { position: relative; height: 30px; border-radius: 8px; background: var(--line); overflow: hidden; }
-.bar .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); opacity: .45; transition: width .25s ease; }
-.bar .fill.done { background: var(--good); }
-.bar .lbl { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hero .num.long { font-size: clamp(40px, 11.5vw, 76px); }
+.hero .sub { font-size: 15px; opacity: .92; }
+.bar { height: 10px; margin: 14px 0 12px; border-radius: 5px; background: rgba(255, 255, 255, .28); overflow: hidden; }
+.bar .fill { height: 100%; width: 0; background: #ffffff; transition: width .25s ease; }
 @media (prefers-reduced-motion: reduce) { .bar .fill { transition: none; } }
-.info { margin: -4px 2px 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, .15);
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  font: inherit;
+}
+.pair span { font-size: 13px; opacity: .9; }
+.pair b { font-size: 24px; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pair i { font-style: normal; }
 
+/* 수량 넣기 */
 .entry { padding: 14px; display: grid; gap: 10px; }
 .entry .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .entry label { font-weight: 600; }
-.entry .memo-lbl { font-weight: 400; color: var(--muted); font-size: 14px; }
 .field {
   min-height: 46px;
   padding: 0 12px;
@@ -178,23 +188,38 @@ button.tile { font: inherit; color: inherit; }
   border-radius: 8px;
   min-width: 0;
 }
-#qty { flex: 1 1 150px; max-width: 240px; font-size: 26px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; min-height: 54px; }
-#memo { flex: 1 1 200px; }
+#entry .row { flex-wrap: nowrap; }
+#qty { flex: 1 1 0; width: 0; min-height: 60px; font-size: 30px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#memo { width: 100%; }
 .entry .btn.primary { min-height: 54px; padding: 0 22px; font-size: 18px; }
-.entry .btn.minus { min-height: 54px; }
-.status { margin: 0; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+#entry .btn.primary { min-height: 60px; padding: 0 26px; font-size: 20px; }
+#entry .btn.minus { min-height: 60px; }
+.status { margin: 0; font-variant-numeric: tabular-nums; }
+.status:empty { display: none; }
 .status.err { color: var(--warn); font-weight: 600; }
 
-.log h2 { margin: 0; padding: 12px 14px 8px; font-size: 16px; }
+/* 최근 기록 */
+.log-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px 10px 14px; }
+.log-head h2 { margin: 0; font-size: 16px; }
+.info { margin-right: auto; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .log .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 9px 10px; text-align: left; white-space: nowrap; border-top: 1px solid var(--line); }
 th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--bg); }
+th:first-child, td:first-child { padding-left: 14px; }
 th.r, td.r { text-align: right; }
-td.memo { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
-td.neg { color: var(--warn); font-weight: 600; }
+td.when { color: var(--muted); }
+td.qty { font-weight: 700; }
+td.memo { width: 100%; white-space: normal; overflow-wrap: anywhere; color: var(--muted); }
+td.neg { color: var(--warn); font-weight: 700; }
 td.act { text-align: right; padding: 4px 8px; }
-.empty { padding: 18px 14px; color: var(--muted); border-top: 1px solid var(--line); }
+.empty { padding: 16px 14px; color: var(--muted); border-top: 1px solid var(--line); }
+.log-more { display: block; width: 100%; min-height: 44px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; color: var(--accent); font-weight: 600; }
+
+/* 자주 안 쓰는 것은 접어 둔다 */
+.more summary { min-height: 48px; padding: 12px 14px; font-weight: 600; cursor: pointer; }
+.more-body { display: grid; gap: 14px; padding: 2px 14px 14px; }
+.more h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .foot { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 대화 상자 */
@@ -215,19 +240,12 @@ dialog .f input { width: 100%; }
 dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 
-/* 태블릿 세로·휴대폰 */
-@media (max-width: 860px) {
-  .app { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .side { flex-direction: row; align-items: stretch; }
-  .side h2 { display: none; }
-  .item-list { flex-direction: row; overflow-x: auto; flex: 1 1 auto; padding-bottom: 2px; }
-  .item-btn { flex: 0 0 auto; min-width: 150px; max-width: 220px; }
-  #btn-item-add { flex: 0 0 auto; align-self: stretch; height: auto; }
-}
-@media (max-width: 480px) {
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tile.left { grid-column: 1 / -1; order: -1; }
-  .head h1 { font-size: 20px; }
+/* 휴대폰 */
+@media (max-width: 420px) {
+  .app { padding: 10px 10px 24px; gap: 10px; }
+  #entry .btn.primary { padding: 0 18px; }
+  #entry .btn.minus { padding: 0 12px; }
+  th, td { padding: 9px 6px; }
 }
 </style>
 </head>
@@ -236,7 +254,6 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
 <header class="top">
   <span class="brand">수량 체크</span>
   <span id="sync" class="sync" role="status">불러오는 중</span>
-  <button id="btn-link" class="btn small" type="button" hidden>이 주소 복사</button>
 </header>
 
 <main class="app">
@@ -279,75 +296,81 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     </div>
   </section>
 
-  <aside id="side" class="side" hidden>
-    <h2>품목</h2>
+  <nav id="side" aria-label="품목 고르기" hidden>
     <div id="item-list" class="item-list"></div>
-    <button id="btn-item-add" class="btn" type="button">＋ 품목 추가</button>
-  </aside>
+  </nav>
 
   <section id="work" class="work" hidden>
-    <div class="head">
+    <div id="tile-left" class="hero">
       <h1 id="item-name"></h1>
-      <button id="btn-item-edit" class="btn small" type="button">이름·총수량 바꾸기</button>
-      <button id="btn-item-del" class="btn small danger" type="button">품목 삭제</button>
-    </div>
-
-    <div class="tiles">
-      <button id="tile-total" class="card tile" type="button" title="총수량 바꾸기">
-        <div class="cap">총수량</div>
-        <div id="n-total" class="num">–</div>
-        <div class="sub">눌러서 바꾸기</div>
-      </button>
-      <div class="card tile">
-        <div class="cap">누적 수량</div>
-        <div id="n-sum" class="num">–</div>
-        <div id="n-sum-sub" class="sub">&nbsp;</div>
-      </div>
-      <div id="tile-left" class="card tile left">
-        <div class="cap">남은 수량</div>
-        <div id="n-left" class="num">–</div>
-        <div id="n-left-sub" class="sub">&nbsp;</div>
+      <div class="cap">남은 수량</div>
+      <div id="n-left" class="num">–</div>
+      <div id="n-left-sub" class="sub">&nbsp;</div>
+      <div class="bar" aria-hidden="true"><div id="bar-fill" class="fill"></div></div>
+      <div class="pair">
+        <button id="tile-total" type="button" title="총수량 바꾸기"><span>총수량</span><b id="n-total">–</b></button>
+        <div><span>누적 수량 <i id="n-sum-sub"></i></span><b id="n-sum">–</b></div>
       </div>
     </div>
-
-    <div class="bar" aria-hidden="true"><div id="bar-fill" class="fill"></div><div id="bar-lbl" class="lbl"></div></div>
-    <p id="info" class="info"></p>
 
     <form id="entry" class="card entry" autocomplete="off">
+      <label for="qty">수량 입력</label>
       <div class="row">
-        <label for="qty">수량 입력</label>
         <input id="qty" class="field" type="text" inputmode="numeric" maxlength="12" placeholder="0" enterkeyhint="done">
         <button id="btn-add" class="btn primary" type="submit">더하기</button>
         <button id="btn-sub" class="btn minus" type="button">빼기</button>
       </div>
-      <div class="row">
-        <label for="memo" class="memo-lbl">메모 (선택)</label>
-        <input id="memo" class="field" type="text" maxlength="60" placeholder="예: P1S 1호기">
-        <button id="btn-undo" class="btn" type="button">마지막 입력 취소</button>
-      </div>
+      <input id="memo" class="field" type="text" maxlength="60" placeholder="메모 (안 써도 됩니다)" aria-label="메모">
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </form>
 
     <div class="card log">
-      <h2>입력 기록 <span style="font-weight:400;color:var(--muted);font-size:14px">최근 것이 위</span></h2>
+      <div class="log-head">
+        <h2>최근 기록</h2>
+        <span id="info" class="info"></span>
+        <button id="btn-undo" class="btn small" type="button">방금 입력 취소</button>
+      </div>
       <div class="scroll">
         <table>
           <thead><tr>
-            <th class="r">번호</th><th>날짜</th><th>시간</th><th class="r">입력 수량</th><th class="r">누적 수량</th><th class="r">남은 수량</th><th>메모</th><th></th>
+            <th>날짜·시간</th><th class="r">수량</th><th class="r">누적</th><th>메모</th><th></th>
           </tr></thead>
           <tbody id="log-body"></tbody>
         </table>
       </div>
-      <div id="log-empty" class="empty" hidden>아직 넣은 수량이 없습니다. 위에 숫자를 쓰고 더하기를 누르세요.</div>
+      <div id="log-empty" class="empty" hidden>아직 넣은 수량이 없습니다.</div>
+      <button id="btn-log-more" class="log-more" type="button" hidden></button>
     </div>
 
-    <div class="foot">
-      <button id="btn-csv" class="btn small" type="button">엑셀용 저장 (CSV)</button>
-      <button id="btn-copy" class="btn small" type="button">기록 복사</button>
-      <button id="btn-import" class="btn small" type="button">PC 프로그램 기록 가져오기</button>
-      <button id="btn-clear" class="btn small danger" type="button">이 품목 기록 모두 지우기</button>
-      <input id="file-import" type="file" accept=".json,application/json" hidden>
-    </div>
+    <details class="card more">
+      <summary>더 보기 (품목 · 저장 · 주소)</summary>
+      <div class="more-body">
+        <div>
+          <h3>품목</h3>
+          <div class="foot">
+            <button id="btn-item-edit" class="btn small" type="button">이름·총수량 바꾸기</button>
+            <button id="btn-item-add" class="btn small" type="button">＋ 품목 추가</button>
+            <button id="btn-item-del" class="btn small danger" type="button">이 품목 삭제</button>
+          </div>
+        </div>
+        <div>
+          <h3>기록</h3>
+          <div class="foot">
+            <button id="btn-csv" class="btn small" type="button">엑셀용 저장 (CSV)</button>
+            <button id="btn-copy" class="btn small" type="button">기록 복사</button>
+            <button id="btn-import" class="btn small" type="button">PC 프로그램 기록 가져오기</button>
+            <button id="btn-clear" class="btn small danger" type="button">이 품목 기록 모두 지우기</button>
+            <input id="file-import" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div id="grp-link" hidden>
+          <h3>다른 기기에서 열기</h3>
+          <div class="foot">
+            <button id="btn-link" class="btn small" type="button">이 주소 복사</button>
+          </div>
+        </div>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -408,7 +431,8 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     sel: null, busy: false,
   };
   let backend = null;
-  let listSig = '', logSig = '';
+  let listSig = '', logSig = '', showAllLog = false;
+  const RECENT = 5;
 
   try { state.sel = localStorage.getItem(SEL_KEY); } catch (e) { /* 저장소가 없어도 동작 */ }
 
@@ -551,7 +575,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     else if (state.notice) { text = '저장소에 연결되지 않음'; cls = 'bad'; }
     else if (state.readOnly) { text = '저장소가 기록을 받지 않습니다'; cls = 'bad'; }
     else if (state.itemsLive && state.entriesLive && !state.online) { text = '인터넷 연결 끊김 · 다시 연결되면 저장됩니다'; cls = 'bad'; }
-    else if (state.itemsLive && state.entriesLive) { text = '저장됨 · 같은 접속 코드의 기기와 같은 기록'; cls = 'ok'; }
+    else if (state.itemsLive && state.entriesLive) { text = '저장됨'; cls = 'ok'; }
     else if (state.slow) { text = '연결이 느립니다 · 인터넷을 확인해 주세요'; cls = 'bad'; }
     else { text = '불러오는 중'; }
     el.textContent = text;
@@ -569,13 +593,13 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     $('notice').hidden = !noStore;
     if (noStore) { $('notice-title').textContent = state.notice.title; $('notice-text').textContent = state.notice.text; }
     $('gate').hidden = !gate;
-    $('btn-link').hidden = state.mode !== 'db' || noStore;
+    $('grp-link').hidden = state.mode !== 'db' || noStore;
     $('first').hidden = !showFirst;
     $('loading').hidden = noStore || gate || !!item || showFirst;
     $('loading-text').textContent = state.slow
       ? '아직 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 연결되면 자동으로 나타납니다.'
       : '잠시만 기다려 주세요.';
-    $('side').hidden = !item;
+    $('side').hidden = !item || state.items.length < 2;
     $('work').hidden = !item;
     if (!item) return;
 
@@ -589,14 +613,12 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
         const sum = sumOf(it.id), left = it.total - sum;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'item-btn' + (left <= 0 ? ' done' : '');
+        b.className = 'item-btn';
         b.setAttribute('aria-current', it.id === item.id ? 'true' : 'false');
         const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.name;
         const lf = document.createElement('span'); lf.className = 'lf';
         lf.textContent = left > 0 ? '남은 ' + fmt(left) : (left === 0 ? '완료' : '초과 ' + fmt(-left));
-        const sm = document.createElement('span'); sm.className = 'sm';
-        sm.textContent = '누적 ' + fmt(sum) + ' / 총 ' + fmt(it.total);
-        b.append(nm, lf, sm);
+        b.append(nm, lf);
         b.addEventListener('click', () => selectItem(it.id));
         list.append(b);
       }
@@ -609,38 +631,37 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     $('item-name').textContent = item.name;
     $('n-total').textContent = fmt(item.total);
     $('n-sum').textContent = fmt(sum);
-    $('n-sum-sub').textContent = '총수량의 ' + pct(sum, item.total);
+    $('n-sum-sub').textContent = '(' + pct(sum, item.total) + ')';
     $('n-left').textContent = fmt(Math.max(0, left));
+    $('n-left').classList.toggle('long', fmt(Math.max(0, left)).length > 7);
     $('n-left-sub').textContent = left > 0 ? '개 더 만들어야 합니다' : (left === 0 ? '총수량을 모두 채웠습니다' : '총수량보다 ' + fmt(-left) + '개 많습니다');
     $('tile-left').classList.toggle('done', left <= 0);
     const f = Math.max(0, Math.min(1, item.total > 0 ? sum / item.total : 0));
     $('bar-fill').style.width = (f * 100).toFixed(2) + '%';
     $('bar-fill').classList.toggle('done', left <= 0);
-    $('bar-lbl').textContent = '진행 ' + pct(sum, item.total);
 
     const today = dstr(Date.now());
     let todaySum = 0; for (const e of log) if (dstr(e.at) === today) todaySum += e.qty;
-    $('info').textContent = '오늘 넣은 수량 ' + fmt(todaySum) + '개 · 기록 ' + fmt(log.length) + '건'
-      + (log.length ? ' · 마지막 입력 ' + dstr(log[log.length - 1].at) + ' ' + tstr(log[log.length - 1].at) : '');
+    $('info').textContent = log.length ? '오늘 ' + signed(todaySum) + '개' : '';
 
     // 기록 표 (바뀐 때만 다시 그린다)
-    const lsig = item.id + '|' + item.total + '|' + log.map(e => [e.id, e.qty, e.at, e.memo].join(':')).join(',');
+    const lsig = item.id + '|' + item.total + '|' + (showAllLog ? 'all' : 'recent') + '|' + today + '|' + log.map(e => [e.id, e.qty, e.at, e.memo].join(':')).join(',');
     if (lsig !== logSig) {
       logSig = lsig;
       const body = $('log-body');
       body.textContent = '';
       let run = 0;
       const rows = log.map((e, i) => { run += e.qty; return { e, n: i + 1, run }; });
-      for (let i = rows.length - 1; i >= 0; i--) {
+      const shown = showAllLog ? rows.length : Math.min(rows.length, RECENT);
+      const thisYear = today.slice(0, 4);
+      for (let i = rows.length - 1; i >= rows.length - shown; i--) {
         const { e, n, run: r } = rows[i];
         const tr = document.createElement('tr');
         const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.append(td); };
-        cell(String(n), 'r');
-        cell(dstr(e.at));
-        cell(tstr(e.at));
-        cell(signed(e.qty), e.qty < 0 ? 'r neg' : 'r');
+        const day = dstr(e.at);
+        cell((day.slice(0, 4) === thisYear ? day.slice(5) : day) + ' ' + tstr(e.at), 'when');
+        cell(signed(e.qty), e.qty < 0 ? 'r neg' : 'r qty');
         cell(fmt(r), 'r');
-        cell(item.total - r >= 0 ? fmt(item.total - r) : '0 (초과 ' + fmt(r - item.total) + ')', 'r');
         cell(e.memo, 'memo');
         const td = document.createElement('td'); td.className = 'act';
         const del = document.createElement('button');
@@ -651,6 +672,9 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
         body.append(tr);
       }
       $('log-empty').hidden = log.length > 0;
+      const more = $('btn-log-more');
+      more.hidden = log.length <= RECENT;
+      more.textContent = showAllLog ? '최근 ' + RECENT + '건만 보기' : '기록 모두 보기 (' + fmt(log.length) + '건)';
     }
 
     const lock = state.busy || state.readOnly || state.dead;
@@ -978,6 +1002,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
   $('btn-copy').addEventListener('click', copyAll);
   $('btn-csv').addEventListener('click', saveCsv);
   $('btn-link').addEventListener('click', copyLink);
+  $('btn-log-more').addEventListener('click', () => { showAllLog = !showAllLog; render(); });
   $('gate-go').addEventListener('click', useCode);
   $('gate-code').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); useCode(); } });
   $('notice-reset').addEventListener('click', resetCode);
