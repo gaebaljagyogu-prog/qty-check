@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수량 체크</title>
+<meta name="theme-color" content="#135f96">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* 배치: 넓은 화면은 왼쪽 품목 목록 + 오른쪽 숫자판·입력·기록, 좁은 화면은 한 줄로 쌓고 품목은 가로로 넘겨 고른다 */
+:root {
+  --bg: #eef2f5;
+  --surface: #ffffff;
+  --ink: #14212b;
+  --muted: #586775;
+  --line: #d2dae1;
+  --soft: #dce9f3;
+  --accent: #135f96;
+  --on-accent: #ffffff;
+  --good: #1c7c4a;
+  --warn: #b5431e;
+  --font-display: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-body: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f161c;
+    --surface: #18222b;
+    --ink: #e7eef3;
+    --muted: #98a7b4;
+    --line: #2c3a46;
+    --soft: #1f3546;
+    --accent: #2f86c4;
+    --on-accent: #ffffff;
+    --good: #2f9a63;
+    --warn: #f08a5d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f161c;
+  --surface: #18222b;
+  --ink: #e7eef3;
+  --muted: #98a7b4;
+  --line: #2c3a46;
+  --soft: #1f3546;
+  --accent: #2f86c4;
+  --on-accent: #ffffff;
+  --good: #2f9a63;
+  --warn: #f08a5d;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 48px;
+  padding: 6px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 17px; }
+.sync { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync.ok::before { background: var(--good); }
+.sync.bad { color: var(--warn); }
+.sync.bad::before { background: var(--warn); }
+
+.app {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.note { padding: 20px; grid-column: 1 / -1; }
+.note h2 { margin: 0 0 6px; font-size: 18px; }
+.note p { margin: 0; color: var(--muted); }
+
+/* 품목 목록 */
+.side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.side h2 { margin: 4px 2px 0; font-size: 15px; color: var(--muted); font-weight: 600; }
+.item-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.item-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  text-align: left;
+  min-height: 60px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.item-btn .nm { font-weight: 600; overflow-wrap: anywhere; }
+.item-btn .lf { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.item-btn .sm { grid-column: 1 / -1; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.item-btn[aria-current="true"] { border-color: var(--accent); background: var(--soft); box-shadow: inset 4px 0 0 var(--accent); }
+.item-btn.done .lf { color: var(--good); }
+
+.btn {
+  min-height: 46px;
+  padding: 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.danger { color: var(--warn); }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 500; }
+
+/* 작업 영역 */
+.work { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.head h1 { margin: 0 auto 0 0; font-family: var(--font-display); font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile { padding: 12px 10px 14px; text-align: center; min-width: 0; }
+.tile .cap { font-size: 14px; font-weight: 600; color: var(--muted); }
+.tile .num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(30px, 5.4vw, 54px);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tile .sub { font-size: 14px; color: var(--muted); }
+.tile.left { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tile.left .cap, .tile.left .sub { color: var(--on-accent); opacity: .88; }
+.tile.left.done { background: var(--good); border-color: var(--good); }
+button.tile { font: inherit; color: inherit; }
+
+.bar { position: relative; height: 30px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.bar .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); opacity: .45; transition: width .25s ease; }
+.bar .fill.done { background: var(--good); }
+.bar .lbl { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .bar .fill { transition: none; } }
+.info { margin: -4px 2px 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.entry { padding: 14px; display: grid; gap: 10px; }
+.entry .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.entry label { font-weight: 600; }
+.entry .memo-lbl { font-weight: 400; color: var(--muted); font-size: 14px; }
+.field {
+  min-height: 46px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+#qty { flex: 1 1 150px; max-width: 240px; font-size: 26px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; min-height: 54px; }
+#memo { flex: 1 1 200px; }
+.entry .btn.primary { min-height: 54px; padding: 0 22px; font-size: 18px; }
+.entry .btn.minus { min-height: 54px; }
+.status { margin: 0; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.status.err { color: var(--warn); font-weight: 600; }
+
+.log h2 { margin: 0; padding: 12px 14px 8px; font-size: 16px; }
+.log .scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 10px; text-align: left; white-space: nowrap; border-top: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--bg); }
+th.r, td.r { text-align: right; }
+td.memo { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
+td.neg { color: var(--warn); font-weight: 600; }
+td.act { text-align: right; padding: 4px 8px; }
+.empty { padding: 18px 14px; color: var(--muted); border-top: 1px solid var(--line); }
+.foot { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 대화 상자 */
+dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+dialog::backdrop { background: rgba(8, 14, 20, .55); }
+dialog h2 { margin: 0 0 12px; font-size: 18px; }
+dialog p { margin: 0 0 16px; white-space: pre-line; }
+dialog .f { display: grid; gap: 4px; margin-bottom: 12px; }
+dialog .f label { font-size: 14px; font-weight: 600; }
+dialog .f input { width: 100%; }
+dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+/* 태블릿 세로·휴대폰 */
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .side { flex-direction: row; align-items: stretch; }
+  .side h2 { display: none; }
+  .item-list { flex-direction: row; overflow-x: auto; flex: 1 1 auto; padding-bottom: 2px; }
+  .item-btn { flex: 0 0 auto; min-width: 150px; max-width: 220px; }
+  #btn-item-add { flex: 0 0 auto; align-self: stretch; height: auto; }
+}
+@media (max-width: 480px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile.left { grid-column: 1 / -1; order: -1; }
+  .head h1 { font-size: 20px; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="brand">수량 체크</span>
+  <span id="sync" class="sync" role="status">불러오는 중</span>
+  <button id="btn-link" class="btn small" type="button" hidden>이 주소 복사</button>
+</header>
+
+<main class="app">
+
+  <section id="notice" class="card note" hidden>
+    <h2 id="notice-title">기록 저장소에 연결하지 못했습니다</h2>
+    <p id="notice-text" style="margin-bottom:14px"></p>
+    <button id="notice-reset" class="btn" type="button">접속 코드 다시 넣기</button>
+  </section>
+
+  <section id="gate" class="card note" hidden>
+    <h2>접속 코드를 넣어 주세요</h2>
+    <p style="margin-bottom:14px">같은 접속 코드를 넣은 기기끼리 같은 기록을 봅니다. 한 번 넣으면 이 기기에 기억됩니다.</p>
+    <div class="entry" style="padding:0">
+      <div class="row">
+        <label for="gate-code">접속 코드</label>
+        <input id="gate-code" class="field" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1 1 200px;max-width:320px">
+        <button id="gate-go" class="btn primary" type="button">열기</button>
+      </div>
+      <p id="gate-err" class="status err"></p>
+    </div>
+  </section>
+
+  <section id="loading" class="card note">
+    <h2>기록을 불러오는 중입니다</h2>
+    <p id="loading-text">잠시만 기다려 주세요.</p>
+  </section>
+
+  <section id="first" class="card note" hidden>
+    <h2>첫 품목을 만들어 주세요</h2>
+    <p style="margin-bottom:14px">품목 이름과 총수량을 정하면 바로 수량을 넣을 수 있습니다.</p>
+    <div class="entry" style="padding:0">
+      <div class="row">
+        <label for="first-name">품목 이름</label>
+        <input id="first-name" class="field" type="text" maxlength="40" value="품목 1" autocomplete="off">
+        <label for="first-total">총수량</label>
+        <input id="first-total" class="field" type="text" inputmode="numeric" value="8000" autocomplete="off" style="width:130px;text-align:right">
+        <button id="first-go" class="btn primary" type="button">시작하기</button>
+      </div>
+    </div>
+  </section>
+
+  <aside id="side" class="side" hidden>
+    <h2>품목</h2>
+    <div id="item-list" class="item-list"></div>
+    <button id="btn-item-add" class="btn" type="button">＋ 품목 추가</button>
+  </aside>
+
+  <section id="work" class="work" hidden>
+    <div class="head">
+      <h1 id="item-name"></h1>
+      <button id="btn-item-edit" class="btn small" type="button">이름·총수량 바꾸기</button>
+      <button id="btn-item-del" class="btn small danger" type="button">품목 삭제</button>
+    </div>
+
+    <div class="tiles">
+      <button id="tile-total" class="card tile" type="button" title="총수량 바꾸기">
+        <div class="cap">총수량</div>
+        <div id="n-total" class="num">–</div>
+        <div class="sub">눌러서 바꾸기</div>
+      </button>
+      <div class="card tile">
+        <div class="cap">누적 수량</div>
+        <div id="n-sum" class="num">–</div>
+        <div id="n-sum-sub" class="sub">&nbsp;</div>
+      </div>
+      <div id="tile-left" class="card tile left">
+        <div class="cap">남은 수량</div>
+        <div id="n-left" class="num">–</div>
+        <div id="n-left-sub" class="sub">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="bar" aria-hidden="true"><div id="bar-fill" class="fill"></div><div id="bar-lbl" class="lbl"></div></div>
+    <p id="info" class="info"></p>
+
+    <form id="entry" class="card entry" autocomplete="off">
+      <div class="row">
+        <label for="qty">수량 입력</label>
+        <input id="qty" class="field" type="text" inputmode="numeric" maxlength="12" placeholder="0" enterkeyhint="done">
+        <button id="btn-add" class="btn primary" type="submit">더하기</button>
+        <button id="btn-sub" class="btn minus" type="button">빼기</button>
+      </div>
+      <div class="row">
+        <label for="memo" class="memo-lbl">메모 (선택)</label>
+        <input id="memo" class="field" type="text" maxlength="60" placeholder="예: P1S 1호기">
+        <button id="btn-undo" class="btn" type="button">마지막 입력 취소</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <div class="card log">
+      <h2>입력 기록 <span style="font-weight:400;color:var(--muted);font-size:14px">최근 것이 위</span></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th class="r">번호</th><th>날짜</th><th>시간</th><th class="r">입력 수량</th><th class="r">누적 수량</th><th class="r">남은 수량</th><th>메모</th><th></th>
+          </tr></thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+      <div id="log-empty" class="empty" hidden>아직 넣은 수량이 없습니다. 위에 숫자를 쓰고 더하기를 누르세요.</div>
+    </div>
+
+    <div class="foot">
+      <button id="btn-csv" class="btn small" type="button">엑셀용 저장 (CSV)</button>
+      <button id="btn-copy" class="btn small" type="button">기록 복사</button>
+      <button id="btn-import" class="btn small" type="button">PC 프로그램 기록 가져오기</button>
+      <button id="btn-clear" class="btn small danger" type="button">이 품목 기록 모두 지우기</button>
+      <input id="file-import" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-item">
+  <h2 id="dlg-item-title">품목</h2>
+  <div class="f"><label for="dlg-name">품목 이름</label><input id="dlg-name" class="field" type="text" maxlength="40" autocomplete="off"></div>
+  <div class="f"><label for="dlg-total">총수량 (개)</label><input id="dlg-total" class="field" type="text" inputmode="numeric" maxlength="10" autocomplete="off" style="text-align:right"></div>
+  <p id="dlg-item-err" class="status err" style="margin-bottom:8px"></p>
+  <div class="acts">
+    <button id="dlg-item-no" class="btn" type="button">취소</button>
+    <button id="dlg-item-ok" class="btn primary" type="button">확인</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-confirm">
+  <h2 id="dlg-confirm-title">확인</h2>
+  <p id="dlg-confirm-text"></p>
+  <div class="acts">
+    <button id="dlg-confirm-no" class="btn" type="button">취소</button>
+    <button id="dlg-confirm-ok" class="btn primary" type="button">확인</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-text">
+  <h2>직접 복사해 주세요</h2>
+  <p>자동으로 복사하지 못했습니다. 아래 내용을 모두 선택해 직접 복사해 주세요.</p>
+  <textarea id="dlg-text-area" readonly></textarea>
+  <div class="acts"><button id="dlg-text-ok" class="btn primary" type="button">닫기</button></div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('ko-KR');
+  const pad = n => String(n).padStart(2, '0');
+  const dstr = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const tstr = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const signed = q => (q >= 0 ? '+' : '-') + fmt(Math.abs(q));
+  const pct = (sum, total) => total > 0 ? (sum * 100 / total).toFixed(1) + '%' : '0%';
+  const MAX_TOTAL = 10000000, MAX_ONCE = 1000000;
+  const SEL_KEY = 'qtycheck.selected';
+
+  // Firebase Realtime Database 주소. 비어 있으면 이 기기에만 저장한다.
+  const FIREBASE_CONFIG = { databaseURL: 'https://ks-qty-check-default-rtdb.asia-southeast1.firebasedatabase.app' };
+  const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const CODE_KEY = 'qtycheck.code';
+  const CODE_RE = /^[A-Za-z0-9_-]{8,40}$/;
+
+  const state = {
+    mode: 'connecting',          // connecting | gate | db | local
+    code: '', online: true, notice: null,
+    items: [], entries: [],
+    itemsReady: false, entriesReady: false,
+    itemsLive: false, entriesLive: false,
+    slow: false, dead: false, readOnly: false,
+    sel: null, busy: false,
+  };
+  let backend = null;
+  let listSig = '', logSig = '';
+
+  try { state.sel = localStorage.getItem(SEL_KEY); } catch (e) { /* 저장소가 없어도 동작 */ }
+
+  // ── 저장된 값 다듬기 (다른 기기에서 온 값은 그대로 믿지 않는다) ──
+  const normItem = (id, d) => ({
+    id,
+    name: d && typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 40) : '품목',
+    total: d && Number.isFinite(d.total) && d.total >= 1 ? Math.min(Math.round(d.total), MAX_TOTAL) : 8000,
+    created: d && Number.isFinite(d.created) ? d.created : 0,
+  });
+  const normEntry = (id, d) => ({
+    id,
+    item: d && d.item != null ? String(d.item) : '',
+    qty: d && Number.isFinite(d.qty) ? Math.round(d.qty) : 0,
+    memo: d && typeof d.memo === 'string' ? d.memo.slice(0, 60) : '',
+    at: d && Number.isFinite(d.at) ? d.at : 0,
+  });
+  const byCreated = (a, b) => a.created - b.created || (a.id < b.id ? -1 : 1);
+  const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : 1);
+
+  const entriesOf = id => state.entries.filter(e => e.item === id).sort(byTime);
+  const sumOf = id => { let s = 0; for (const e of state.entries) if (e.item === id) s += e.qty; return s; };
+  const current = () => state.items.find(i => i.id === state.sel) || state.items[0] || null;
+
+  // ── 저장소: Firebase 공유 기록(db) 또는 이 기기 저장(local) ──
+  function makeFirebaseBackend(fb, db, code) {
+    const R = p => fb.ref(db, 'rooms/' + code + '/' + p);
+    const denied = e => e && /permission/i.test(String(e.code || e.message || ''));
+    const fail = e => {
+      console.error(e);
+      state.dead = true;
+      state.notice = denied(e)
+        ? { title: '이 접속 코드로는 열 수 없습니다', text: '접속 코드가 맞는지 확인해 주세요. 코드는 영문·숫자 8자 이상입니다.' }
+        : { title: '기록 저장소에 연결하지 못했습니다', text: '인터넷 연결을 확인한 뒤 페이지를 다시 열어 주세요.' };
+      render();
+    };
+    // 인터넷이 끊겨 있으면 저장 확인이 늦게 오므로 기다리지 않는다. 화면에는 바로 반영되고, 다시 연결되면 저장된다.
+    const send = p => { p.catch(e => { console.error(e); setStatus(explain(e), true); render(); }); };
+    return {
+      start() {
+        fb.onValue(R('items'), s => {
+          const v = s.val() || {};
+          state.items = Object.keys(v).map(id => normItem(id, v[id])).sort(byCreated);
+          state.itemsReady = state.itemsLive = true;
+          onData();
+        }, fail);
+        fb.onValue(R('entries'), s => {
+          const v = s.val() || {};
+          state.entries = Object.keys(v).map(id => normEntry(id, v[id]));
+          state.entriesReady = state.entriesLive = true;
+          onData();
+        }, fail);
+        fb.onValue(fb.ref(db, '.info/connected'), s => { state.online = !!s.val(); render(); });
+      },
+      async addItem(data) { const r = fb.push(R('items')); send(fb.set(r, data)); return r.key; },
+      async updateItem(id, patch) { send(fb.update(R('items/' + id), patch)); },
+      async deleteItem(id) { send(fb.remove(R('items/' + id))); },
+      async addEntry(data) { const r = fb.push(R('entries')); send(fb.set(r, data)); return r.key; },
+      async deleteEntry(id) { send(fb.remove(R('entries/' + id))); },
+    };
+  }
+
+  function makeLocalBackend() {
+    const KEY = 'qtycheck.local.v1';
+    let data = { items: {}, entries: {} };
+    try {
+      const p = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (p && p.items && p.entries) data = p;
+    } catch (e) { /* 새로 시작 */ }
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const push = () => {
+      try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* 저장 못 해도 화면은 유지 */ }
+      state.items = Object.keys(data.items).map(id => normItem(id, data.items[id])).sort(byCreated);
+      state.entries = Object.keys(data.entries).map(id => normEntry(id, data.entries[id]));
+      state.itemsReady = state.entriesReady = state.itemsLive = state.entriesLive = true;
+      onData();
+    };
+    return {
+      start() { push(); },
+      async addItem(d) { const id = newId(); data.items[id] = d; push(); return id; },
+      async updateItem(id, p) { if (data.items[id]) Object.assign(data.items[id], p); push(); },
+      async deleteItem(id) { delete data.items[id]; push(); },
+      async addEntry(d) { const id = newId(); data.entries[id] = d; push(); return id; },
+      async deleteEntry(id) { delete data.entries[id]; push(); },
+    };
+  }
+
+  function readCode() {
+    let c = '';
+    try { c = decodeURIComponent(location.hash.replace(/^#/, '')).trim(); } catch (e) { c = ''; }
+    if (!CODE_RE.test(c)) { try { c = localStorage.getItem(CODE_KEY) || ''; } catch (e) { c = ''; } }
+    return CODE_RE.test(c) ? c : '';
+  }
+
+  async function boot() {
+    render();
+    if (!FIREBASE_CONFIG.databaseURL) {
+      state.mode = 'local';
+      backend = makeLocalBackend();
+      backend.start();
+      return;
+    }
+    const code = readCode();
+    if (!code) { state.mode = 'gate'; render(); return; }
+    state.code = code;
+    try { localStorage.setItem(CODE_KEY, code); } catch (e) { /* 기억은 편의 기능 */ }
+    if (location.hash.slice(1) !== code) { try { history.replaceState(null, '', '#' + code); } catch (e) { /* 주소 표시는 편의 기능 */ } }
+    setTimeout(() => { if (!(state.itemsLive && state.entriesLive) && !state.notice) { state.slow = true; render(); } }, 10000);
+    let appMod, dbMod;
+    try {
+      [appMod, dbMod] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-database.js')]);
+    } catch (e) {
+      console.error(e);
+      state.notice = { title: '기록 저장소에 연결하지 못했습니다', text: '인터넷 연결을 확인한 뒤 페이지를 다시 열어 주세요.' };
+      render();
+      return;
+    }
+    state.mode = 'db';
+    backend = makeFirebaseBackend(dbMod, dbMod.getDatabase(appMod.initializeApp(FIREBASE_CONFIG)), code);
+    backend.start();
+  }
+
+  function onData() {
+    if (state.itemsLive && state.entriesLive) state.slow = false;
+    render();
+  }
+
+  // ── 화면 ──
+  function setStatus(text, err) {
+    const el = $('status');
+    el.textContent = text || '';
+    el.classList.toggle('err', !!err);
+  }
+
+  function renderSync() {
+    const el = $('sync');
+    let text, cls = '';
+    if (state.mode === 'local') { text = '이 기기에만 저장됩니다'; }
+    else if (state.mode === 'gate') { text = '접속 코드 필요'; }
+    else if (state.notice) { text = '저장소에 연결되지 않음'; cls = 'bad'; }
+    else if (state.readOnly) { text = '저장소가 기록을 받지 않습니다'; cls = 'bad'; }
+    else if (state.itemsLive && state.entriesLive && !state.online) { text = '인터넷 연결 끊김 · 다시 연결되면 저장됩니다'; cls = 'bad'; }
+    else if (state.itemsLive && state.entriesLive) { text = '저장됨 · 같은 접속 코드의 기기와 같은 기록'; cls = 'ok'; }
+    else if (state.slow) { text = '연결이 느립니다 · 인터넷을 확인해 주세요'; cls = 'bad'; }
+    else { text = '불러오는 중'; }
+    el.textContent = text;
+    el.className = 'sync' + (cls ? ' ' + cls : '');
+  }
+
+  function render() {
+    renderSync();
+    const ready = state.itemsReady && state.entriesReady;
+    const noStore = !!state.notice;
+    const gate = state.mode === 'gate';
+    const item = ready && !noStore ? current() : null;
+    const showFirst = ready && !noStore && !item && state.itemsLive;
+
+    $('notice').hidden = !noStore;
+    if (noStore) { $('notice-title').textContent = state.notice.title; $('notice-text').textContent = state.notice.text; }
+    $('gate').hidden = !gate;
+    $('btn-link').hidden = state.mode !== 'db' || noStore;
+    $('first').hidden = !showFirst;
+    $('loading').hidden = noStore || gate || !!item || showFirst;
+    $('loading-text').textContent = state.slow
+      ? '아직 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 연결되면 자동으로 나타납니다.'
+      : '잠시만 기다려 주세요.';
+    $('side').hidden = !item;
+    $('work').hidden = !item;
+    if (!item) return;
+
+    // 품목 목록
+    const sig = state.items.map(i => [i.id, i.name, i.total, sumOf(i.id)].join('|')).join('~') + '#' + item.id;
+    if (sig !== listSig) {
+      listSig = sig;
+      const list = $('item-list');
+      list.textContent = '';
+      for (const it of state.items) {
+        const sum = sumOf(it.id), left = it.total - sum;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'item-btn' + (left <= 0 ? ' done' : '');
+        b.setAttribute('aria-current', it.id === item.id ? 'true' : 'false');
+        const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.name;
+        const lf = document.createElement('span'); lf.className = 'lf';
+        lf.textContent = left > 0 ? '남은 ' + fmt(left) : (left === 0 ? '완료' : '초과 ' + fmt(-left));
+        const sm = document.createElement('span'); sm.className = 'sm';
+        sm.textContent = '누적 ' + fmt(sum) + ' / 총 ' + fmt(it.total);
+        b.append(nm, lf, sm);
+        b.addEventListener('click', () => selectItem(it.id));
+        list.append(b);
+      }
+    }
+
+    // 숫자판
+    const log = entriesOf(item.id);
+    let sum = 0; for (const e of log) sum += e.qty;
+    const left = item.total - sum;
+    $('item-name').textContent = item.name;
+    $('n-total').textContent = fmt(item.total);
+    $('n-sum').textContent = fmt(sum);
+    $('n-sum-sub').textContent = '총수량의 ' + pct(sum, item.total);
+    $('n-left').textContent = fmt(Math.max(0, left));
+    $('n-left-sub').textContent = left > 0 ? '개 더 만들어야 합니다' : (left === 0 ? '총수량을 모두 채웠습니다' : '총수량보다 ' + fmt(-left) + '개 많습니다');
+    $('tile-left').classList.toggle('done', left <= 0);
+    const f = Math.max(0, Math.min(1, item.total > 0 ? sum / item.total : 0));
+    $('bar-fill').style.width = (f * 100).toFixed(2) + '%';
+    $('bar-fill').classList.toggle('done', left <= 0);
+    $('bar-lbl').textContent = '진행 ' + pct(sum, item.total);
+
+    const today = dstr(Date.now());
+    let todaySum = 0; for (const e of log) if (dstr(e.at) === today) todaySum += e.qty;
+    $('info').textContent = '오늘 넣은 수량 ' + fmt(todaySum) + '개 · 기록 ' + fmt(log.length) + '건'
+      + (log.length ? ' · 마지막 입력 ' + dstr(log[log.length - 1].at) + ' ' + tstr(log[log.length - 1].at) : '');
+
+    // 기록 표 (바뀐 때만 다시 그린다)
+    const lsig = item.id + '|' + item.total + '|' + log.map(e => [e.id, e.qty, e.at, e.memo].join(':')).join(',');
+    if (lsig !== logSig) {
+      logSig = lsig;
+      const body = $('log-body');
+      body.textContent = '';
+      let run = 0;
+      const rows = log.map((e, i) => { run += e.qty; return { e, n: i + 1, run }; });
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const { e, n, run: r } = rows[i];
+        const tr = document.createElement('tr');
+        const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.append(td); };
+        cell(String(n), 'r');
+        cell(dstr(e.at));
+        cell(tstr(e.at));
+        cell(signed(e.qty), e.qty < 0 ? 'r neg' : 'r');
+        cell(fmt(r), 'r');
+        cell(item.total - r >= 0 ? fmt(item.total - r) : '0 (초과 ' + fmt(r - item.total) + ')', 'r');
+        cell(e.memo, 'memo');
+        const td = document.createElement('td'); td.className = 'act';
+        const del = document.createElement('button');
+        del.type = 'button'; del.className = 'btn small danger'; del.textContent = '삭제';
+        del.setAttribute('aria-label', n + '번 기록 삭제');
+        del.addEventListener('click', () => deleteEntry(e.id));
+        td.append(del); tr.append(td);
+        body.append(tr);
+      }
+      $('log-empty').hidden = log.length > 0;
+    }
+
+    const lock = state.busy || state.readOnly || state.dead;
+    for (const id of ['btn-add', 'btn-sub', 'btn-item-add', 'btn-item-edit', 'btn-item-del', 'btn-import', 'tile-total']) $(id).disabled = lock;
+    $('btn-undo').disabled = lock || log.length === 0;
+    $('btn-clear').disabled = lock || log.length === 0;
+  }
+
+  function selectItem(id) {
+    state.sel = id;
+    try { localStorage.setItem(SEL_KEY, id); } catch (e) { /* 선택 기억은 편의 기능 */ }
+    setStatus('');
+    render();
+  }
+
+  // ── 대화 상자 ──
+  function openDialog(d) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+  function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
+
+  function confirmBox(title, text, okLabel) {
+    return new Promise(resolve => {
+      const d = $('dlg-confirm');
+      $('dlg-confirm-title').textContent = title;
+      $('dlg-confirm-text').textContent = text;
+      $('dlg-confirm-ok').textContent = okLabel || '확인';
+      const done = v => { closeDialog(d); $('dlg-confirm-ok').onclick = $('dlg-confirm-no').onclick = d.oncancel = null; resolve(v); };
+      $('dlg-confirm-ok').onclick = () => done(true);
+      $('dlg-confirm-no').onclick = () => done(false);
+      d.oncancel = ev => { ev.preventDefault(); done(false); };
+      openDialog(d);
+    });
+  }
+
+  function itemBox(title, name, total) {
+    return new Promise(resolve => {
+      const d = $('dlg-item');
+      $('dlg-item-title').textContent = title;
+      $('dlg-name').value = name;
+      $('dlg-total').value = String(total);
+      $('dlg-item-err').textContent = '';
+      const done = v => { closeDialog(d); $('dlg-item-ok').onclick = $('dlg-item-no').onclick = d.oncancel = null; resolve(v); };
+      $('dlg-item-ok').onclick = () => {
+        const nm = $('dlg-name').value.trim();
+        const t = parseTotal($('dlg-total').value);
+        if (!nm) { $('dlg-item-err').textContent = '품목 이름을 써 주세요.'; return; }
+        if (t == null) { $('dlg-item-err').textContent = '총수량은 1부터 10,000,000까지의 숫자로 써 주세요.'; return; }
+        done({ name: nm.slice(0, 40), total: t });
+      };
+      $('dlg-item-no').onclick = () => done(null);
+      d.oncancel = ev => { ev.preventDefault(); done(null); };
+      openDialog(d);
+    });
+  }
+
+  // ── 입력 해석 ──
+  function parseTotal(s) {
+    const t = String(s || '').replace(/[,\s개]/g, '');
+    if (!/^\d+$/.test(t)) return null;
+    const n = Number(t);
+    return n >= 1 && n <= MAX_TOTAL ? n : null;
+  }
+  function parseQty(s) {
+    const t = String(s || '').replace(/[,\s개]/g, '');
+    if (t === '') return { err: '수량을 숫자로 써 주세요.' };
+    if (!/^[+-]?\d+$/.test(t)) return { err: '숫자만 쓸 수 있습니다. (예: 350)' };
+    const n = Number(t);
+    if (n === 0) return { err: '0은 넣을 수 없습니다.' };
+    if (Math.abs(n) > MAX_ONCE) return { err: '한 번에 1,000,000개까지만 넣을 수 있습니다.' };
+    return { n };
+  }
+
+  function nextName() {
+    for (let n = state.items.length + 1; ; n++) {
+      const name = '품목 ' + n;
+      if (!state.items.some(i => i.name === name)) return name;
+    }
+  }
+
+  // ── 동작 ──
+  function explain(e) {
+    const code = String((e && (e.code || e.message)) || '');
+    if (/permission/i.test(code)) { state.readOnly = true; return '저장소가 이 기록을 받아 주지 않았습니다. 접속 코드를 확인해 주세요.'; }
+    return '저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+  }
+
+  async function run(fn) {
+    if (state.busy || !backend) return;
+    state.busy = true; render();
+    try { await fn(); }
+    catch (e) { console.error(e); setStatus(explain(e), true); }
+    finally { state.busy = false; render(); }
+  }
+
+  function addQty(forceMinus) {
+    const item = current();
+    if (!item) return;
+    const p = parseQty($('qty').value);
+    if (p.err) { setStatus(p.err, true); $('qty').focus(); $('qty').select(); return; }
+    const q = forceMinus ? -Math.abs(p.n) : p.n;
+    const sum = sumOf(item.id);
+    if (sum + q < 0) { setStatus('누적 수량(' + fmt(sum) + '개)보다 많이 뺄 수 없습니다.', true); return; }
+    const memo = $('memo').value.trim().slice(0, 60);
+    run(async () => {
+      await backend.addEntry({ item: item.id, qty: q, memo, at: Date.now() });
+      $('qty').value = ''; $('memo').value = '';
+      const left = item.total - (sum + q);
+      setStatus((q > 0 ? fmt(q) + '개를 더했습니다.' : fmt(-q) + '개를 뺐습니다.') + ' 누적 ' + fmt(sum + q) + '개 · '
+        + (left >= 0 ? '남은 수량 ' + fmt(left) + '개' : '총수량보다 ' + fmt(-left) + '개 많음'));
+    });
+  }
+
+  // 지운 뒤에도 누적이 중간에 0 아래로 내려가지 않는지 본다
+  function safeToRemove(log, id) {
+    let r = 0;
+    for (const e of log) { if (e.id === id) continue; r += e.qty; if (r < 0) return false; }
+    return true;
+  }
+
+  async function deleteEntry(id) {
+    const item = current();
+    if (!item || state.busy) return;
+    const log = entriesOf(item.id);
+    const idx = log.findIndex(e => e.id === id);
+    if (idx < 0) return;
+    const e = log[idx];
+    if (!safeToRemove(log, id)) { setStatus('이 기록을 지우면 누적 수량이 0보다 작아집니다. 뺀 기록을 먼저 지워 주세요.', true); return; }
+    const ok = await confirmBox('기록 삭제', (idx + 1) + '번 기록을 삭제할까요?\n' + dstr(e.at) + ' ' + tstr(e.at) + ' · ' + signed(e.qty) + '개' + (e.memo ? ' · ' + e.memo : ''), '삭제');
+    if (!ok) return;
+    run(async () => {
+      await backend.deleteEntry(id);
+      setStatus((idx + 1) + '번 기록(' + signed(e.qty) + '개)을 삭제했습니다. 누적 ' + fmt(sumOf(item.id)) + '개');
+    });
+  }
+
+  function undoLast() {
+    const item = current();
+    if (!item) return;
+    const log = entriesOf(item.id);
+    if (!log.length) return;
+    deleteEntry(log[log.length - 1].id);
+  }
+
+  async function clearLog() {
+    const item = current();
+    if (!item || state.busy) return;
+    const log = entriesOf(item.id);
+    if (!log.length) return;
+    const ok = await confirmBox('기록 모두 지우기', '‘' + item.name + '’의 기록 ' + fmt(log.length) + '건을 모두 지울까요?\n누적 수량이 0으로 돌아가며 되돌릴 수 없습니다.', '모두 지우기');
+    if (!ok) return;
+    run(async () => {
+      let n = 0;
+      for (const e of log) { await backend.deleteEntry(e.id); setStatus('지우는 중 ' + (++n) + ' / ' + log.length); }
+      setStatus('‘' + item.name + '’의 기록을 모두 지웠습니다.');
+    });
+  }
+
+  async function addItem() {
+    if (state.busy) return;
+    const v = await itemBox('품목 추가', nextName(), 8000);
+    if (!v) return;
+    run(async () => {
+      const id = await backend.addItem({ name: v.name, total: v.total, created: Date.now() });
+      selectItem(id);
+      setStatus('‘' + v.name + '’ 품목을 추가했습니다. 총수량 ' + fmt(v.total) + '개');
+    });
+  }
+
+  async function editItem() {
+    const item = current();
+    if (!item || state.busy) return;
+    const v = await itemBox('이름·총수량 바꾸기', item.name, item.total);
+    if (!v) return;
+    if (v.name === item.name && v.total === item.total) return;
+    run(async () => {
+      await backend.updateItem(item.id, { name: v.name, total: v.total });
+      const left = v.total - sumOf(item.id);
+      setStatus('‘' + v.name + '’ 총수량을 ' + fmt(v.total) + '개로 바꿨습니다. ' + (left >= 0 ? '남은 수량 ' + fmt(left) + '개' : '총수량보다 ' + fmt(-left) + '개 많음'));
+    });
+  }
+
+  async function deleteItem() {
+    const item = current();
+    if (!item || state.busy) return;
+    const log = entriesOf(item.id);
+    const ok = await confirmBox('품목 삭제', '‘' + item.name + '’ 품목과 기록 ' + fmt(log.length) + '건을 삭제할까요?\n되돌릴 수 없습니다.', '삭제');
+    if (!ok) return;
+    run(async () => {
+      let n = 0;
+      for (const e of log) { await backend.deleteEntry(e.id); setStatus('지우는 중 ' + (++n) + ' / ' + log.length); }
+      await backend.deleteItem(item.id);
+      state.sel = null;
+      setStatus('‘' + item.name + '’ 품목을 삭제했습니다.');
+    });
+  }
+
+  function createFirst() {
+    const nm = $('first-name').value.trim() || '품목 1';
+    const t = parseTotal($('first-total').value);
+    if (t == null) { $('first-total').focus(); return; }
+    run(async () => {
+      const id = await backend.addItem({ name: nm.slice(0, 40), total: t, created: Date.now() });
+      selectItem(id);
+    });
+  }
+
+  // ── 내보내기·가져오기 ──
+  function exportRows() {
+    const L = [];
+    L.push(['품목', '총수량', '누적 수량', '남은 수량', '초과 수량', '진행']);
+    for (const it of state.items) {
+      const s = sumOf(it.id), left = it.total - s;
+      L.push([it.name, it.total, s, Math.max(0, left), Math.max(0, -left), pct(s, it.total)]);
+    }
+    L.push([]);
+    L.push(['품목', '번호', '날짜', '시간', '입력 수량', '누적 수량', '남은 수량', '메모']);
+    for (const it of state.items) {
+      let r = 0;
+      entriesOf(it.id).forEach((e, i) => {
+        r += e.qty;
+        L.push([it.name, i + 1, dstr(e.at), tstr(e.at), e.qty, r, Math.max(0, it.total - r), e.memo]);
+      });
+    }
+    return L;
+  }
+  const exportText = () => exportRows().map(r => r.map(c => String(c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+  const csvCell = c => { const t = String(c); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+
+  function saveCsv() {
+    const csv = '\ufeff' + exportRows().map(r => r.map(csvCell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '수량 체크 ' + dstr(Date.now()) + '.csv';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setStatus('엑셀용 파일을 저장했습니다. 내려받은 파일을 확인해 주세요.');
+  }
+
+  async function copyLink() {
+    const text = location.href;
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('이 주소를 복사했습니다. 다른 기기에서 이 주소를 열면 같은 기록이 나옵니다.');
+    } catch (e) {
+      $('dlg-text-area').value = text;
+      openDialog($('dlg-text'));
+      $('dlg-text-area').select();
+    }
+  }
+
+  function useCode() {
+    const c = $('gate-code').value.trim();
+    if (!CODE_RE.test(c)) { $('gate-err').textContent = '접속 코드는 영문·숫자 8자 이상입니다. ( - 와 _ 도 쓸 수 있습니다 )'; return; }
+    try { localStorage.setItem(CODE_KEY, c); } catch (e) { /* 주소에 남으므로 괜찮다 */ }
+    location.hash = c;
+    location.reload();
+  }
+
+  function resetCode() {
+    try { localStorage.removeItem(CODE_KEY); } catch (e) { /* 없어도 된다 */ }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    location.reload();
+  }
+
+  async function copyAll() {
+    const text = exportText();
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('모든 품목의 기록을 복사했습니다. 엑셀에 붙여 넣을 수 있습니다.');
+    } catch (e) {
+      $('dlg-text-area').value = text;
+      openDialog($('dlg-text'));
+      $('dlg-text-area').select();
+    }
+  }
+
+  // PC 프로그램(수량 체크.exe)의 "수량 기록.json" 읽기
+  async function importFile(file) {
+    let src;
+    try { src = JSON.parse(await file.text()); } catch (e) { setStatus('파일을 읽지 못했습니다. ‘수량 기록.json’ 파일이 맞는지 확인해 주세요.', true); return; }
+    const list = src && Array.isArray(src.Items) ? src.Items : null;
+    if (!list || !list.length) { setStatus('가져올 품목이 없습니다. PC 프로그램의 ‘수량 기록.json’ 파일을 골라 주세요.', true); return; }
+    const plan = list.map(it => ({
+      name: (typeof it.Name === 'string' && it.Name.trim() ? it.Name.trim() : '품목').slice(0, 40),
+      total: Number.isFinite(it.Total) && it.Total >= 1 ? Math.min(Math.round(it.Total), MAX_TOTAL) : 8000,
+      log: (Array.isArray(it.Log) ? it.Log : []).filter(e => e && Number.isFinite(e.Qty) && e.Qty !== 0).map(e => ({
+        qty: Math.round(e.Qty),
+        memo: typeof e.Memo === 'string' ? e.Memo.slice(0, 60) : '',
+        at: Date.parse(String(e.Time || '').replace(' ', 'T')) || Date.now(),
+      })),
+    }));
+    const count = plan.reduce((a, p) => a + p.log.length, 0);
+    const ok = await confirmBox('PC 프로그램 기록 가져오기', '품목 ' + plan.length + '개와 기록 ' + fmt(count) + '건을 새 품목으로 추가합니다.\n지금 있는 품목과 기록은 그대로 둡니다.', '가져오기');
+    if (!ok) return;
+    run(async () => {
+      let n = 0, base = Date.now(), first = null;
+      for (const p of plan) {
+        const id = await backend.addItem({ name: p.name, total: p.total, created: base++ });
+        if (!first) first = id;
+        let last = 0;
+        for (const e of p.log) {
+          const at = e.at <= last ? last + 1 : e.at;   // 같은 초에 넣은 기록도 순서를 지킨다
+          last = at;
+          await backend.addEntry({ item: id, qty: e.qty, memo: e.memo, at });
+          setStatus('가져오는 중 ' + (++n) + ' / ' + count);
+        }
+      }
+      if (first) selectItem(first);
+      setStatus('품목 ' + plan.length + '개, 기록 ' + fmt(count) + '건을 가져왔습니다.');
+    });
+  }
+
+  // ── 연결 ──
+  $('entry').addEventListener('submit', ev => { ev.preventDefault(); addQty(false); });
+  $('btn-sub').addEventListener('click', () => addQty(true));
+  $('btn-undo').addEventListener('click', undoLast);
+  $('btn-clear').addEventListener('click', clearLog);
+  $('btn-item-add').addEventListener('click', addItem);
+  $('btn-item-edit').addEventListener('click', editItem);
+  $('tile-total').addEventListener('click', editItem);
+  $('btn-item-del').addEventListener('click', deleteItem);
+  $('first-go').addEventListener('click', createFirst);
+  $('btn-copy').addEventListener('click', copyAll);
+  $('btn-csv').addEventListener('click', saveCsv);
+  $('btn-link').addEventListener('click', copyLink);
+  $('gate-go').addEventListener('click', useCode);
+  $('gate-code').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); useCode(); } });
+  $('notice-reset').addEventListener('click', resetCode);
+  addEventListener('hashchange', () => { if (state.mode === 'db' && location.hash.slice(1) !== state.code) location.reload(); });
+  $('btn-import').addEventListener('click', () => $('file-import').click());
+  $('file-import').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (f) importFile(f); });
+  $('dlg-text-ok').addEventListener('click', () => closeDialog($('dlg-text')));
+  $('dlg-total').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('dlg-item-ok').click(); } });
+  $('dlg-name').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('dlg-total').focus(); } });
+
+  boot();
+})();
+</script>
+</body>
+</html>
