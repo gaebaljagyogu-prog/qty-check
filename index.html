@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* 배치: 가운데 한 줄. 남은 수량을 가장 크게, 그 아래 입력, 최근 기록. 자주 안 쓰는 것은 "더 보기"에 접는다 */
+/* 배치: 위에 부품 칸(넓으면 4칸씩, 좁으면 2칸씩), 그 아래 고른 부품의 입력과 최근 기록. 자주 안 쓰는 것은 "더 보기"에 접는다 */
 :root {
   --bg: #eef2f5;
   --surface: #ffffff;
@@ -92,7 +92,7 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 640px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 14px 14px 28px;
 }
@@ -101,24 +101,52 @@ button { cursor: pointer; }
 .note h2 { margin: 0 0 6px; font-size: 18px; }
 .note p { margin: 0; color: var(--muted); }
 
-/* 품목 고르기 (품목이 둘 이상일 때만 보인다) */
-.item-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
-.item-btn {
-  flex: 0 0 auto;
+/* 부품 칸: 모든 부품의 남은 수량을 한 화면에 */
+.parts-head { display: flex; align-items: baseline; gap: 10px; margin: 2px 2px -6px; }
+.parts-head h2 { margin: 0; font-size: 16px; }
+.parts-head span { margin-left: auto; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .parts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.part {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-height: 44px;
-  max-width: 260px;
-  padding: 8px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 116px;
+  padding: 10px 12px;
+  text-align: left;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
 }
-.item-btn .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item-btn .lf { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.item-btn[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.item-btn[aria-current="true"] .lf { color: var(--on-accent); opacity: .9; }
+.part .nm { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part .lf {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(30px, 4.2vw, 46px);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.part .lf.long { font-size: clamp(20px, 2.7vw, 30px); line-height: 1.8; }
+.part .pbar { display: block; height: 6px; margin: 4px 0 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.part .pbar i { display: block; height: 100%; background: var(--accent); }
+.part .sm { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part.done .lf { color: var(--good); }
+.part.done .pbar i { background: var(--good); }
+.part[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.part[aria-current="true"] .lf { color: var(--on-accent); }
+.part[aria-current="true"] .sm { color: var(--on-accent); opacity: .9; }
+.part[aria-current="true"] .pbar { background: rgba(255, 255, 255, .3); }
+.part[aria-current="true"] .pbar i { background: #ffffff; }
+.part.add { align-items: center; justify-content: center; border-style: dashed; color: var(--muted); font-weight: 600; }
+
+/* 고른 부품: 왼쪽에 입력, 오른쪽에 기록 (좁은 화면은 위아래) */
+.detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (min-width: 900px) { .detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.sel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.sel-head h1 { margin: 0; font-family: var(--font-display); font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+.sel-head .info { flex: 1 1 auto; }
 
 .btn {
   min-height: 46px;
@@ -135,46 +163,6 @@ button { cursor: pointer; }
 .btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; font-weight: 500; }
 
 .work { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-
-/* 남은 수량: 화면에서 가장 큰 숫자 */
-.hero {
-  padding: 16px 18px 14px;
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 14px;
-  text-align: center;
-}
-.hero.done { background: var(--good); }
-.hero h1 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.hero .cap { margin-top: 10px; font-size: 16px; opacity: .9; }
-.hero .num {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(64px, 19vw, 124px);
-  line-height: 1.08;
-  font-variant-numeric: tabular-nums;
-}
-.hero .num.long { font-size: clamp(40px, 11.5vw, 76px); }
-.hero .sub { font-size: 15px; opacity: .92; }
-.bar { height: 10px; margin: 14px 0 12px; border-radius: 5px; background: rgba(255, 255, 255, .28); overflow: hidden; }
-.bar .fill { height: 100%; width: 0; background: #ffffff; transition: width .25s ease; }
-@media (prefers-reduced-motion: reduce) { .bar .fill { transition: none; } }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pair > * {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  padding: 8px 10px;
-  background: rgba(255, 255, 255, .15);
-  border: 0;
-  border-radius: 10px;
-  color: inherit;
-  font: inherit;
-}
-.pair span { font-size: 13px; opacity: .9; }
-.pair b { font-size: 24px; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.pair i { font-style: normal; }
 
 /* 수량 넣기 */
 .entry { padding: 14px; display: grid; gap: 10px; }
@@ -283,37 +271,28 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
   </section>
 
   <section id="first" class="card note" hidden>
-    <h2>첫 품목을 만들어 주세요</h2>
-    <p style="margin-bottom:14px">품목 이름과 총수량을 정하면 바로 수량을 넣을 수 있습니다.</p>
+    <h2>부품 칸 8개로 시작합니다</h2>
+    <p style="margin-bottom:14px">부품 1 ~ 부품 8 칸이 만들어집니다. 이름과 총수량은 칸마다 나중에 바꿀 수 있습니다.</p>
     <div class="entry" style="padding:0">
       <div class="row">
-        <label for="first-name">품목 이름</label>
-        <input id="first-name" class="field" type="text" maxlength="40" value="품목 1" autocomplete="off">
-        <label for="first-total">총수량</label>
+        <label for="first-total">칸마다 총수량</label>
         <input id="first-total" class="field" type="text" inputmode="numeric" value="8000" autocomplete="off" style="width:130px;text-align:right">
         <button id="first-go" class="btn primary" type="button">시작하기</button>
       </div>
     </div>
   </section>
 
-  <nav id="side" aria-label="품목 고르기" hidden>
-    <div id="item-list" class="item-list"></div>
-  </nav>
-
   <section id="work" class="work" hidden>
-    <div id="tile-left" class="hero">
-      <h1 id="item-name"></h1>
-      <div class="cap">남은 수량</div>
-      <div id="n-left" class="num">–</div>
-      <div id="n-left-sub" class="sub">&nbsp;</div>
-      <div class="bar" aria-hidden="true"><div id="bar-fill" class="fill"></div></div>
-      <div class="pair">
-        <button id="tile-total" type="button" title="총수량 바꾸기"><span>총수량</span><b id="n-total">–</b></button>
-        <div><span>누적 수량 <i id="n-sum-sub"></i></span><b id="n-sum">–</b></div>
-      </div>
-    </div>
+    <div class="parts-head"><h2>부품별 남은 수량</h2><span id="parts-sum"></span></div>
+    <div id="item-list" class="parts"></div>
 
+    <div class="detail">
     <form id="entry" class="card entry" autocomplete="off">
+      <div class="sel-head">
+        <h1 id="item-name"></h1>
+        <span id="sel-sum" class="info"></span>
+        <button id="btn-item-edit" class="btn small" type="button">이름·총수량 바꾸기</button>
+      </div>
       <label for="qty">수량 입력</label>
       <div class="row">
         <input id="qty" class="field" type="text" inputmode="numeric" maxlength="12" placeholder="0" enterkeyhint="done">
@@ -342,15 +321,16 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
       <button id="btn-log-more" class="log-more" type="button" hidden></button>
     </div>
 
+    </div>
+
     <details class="card more">
-      <summary>더 보기 (품목 · 저장 · 주소)</summary>
+      <summary>더 보기 (부품 · 저장 · 주소)</summary>
       <div class="more-body">
         <div>
-          <h3>품목</h3>
+          <h3>부품</h3>
           <div class="foot">
-            <button id="btn-item-edit" class="btn small" type="button">이름·총수량 바꾸기</button>
-            <button id="btn-item-add" class="btn small" type="button">＋ 품목 추가</button>
-            <button id="btn-item-del" class="btn small danger" type="button">이 품목 삭제</button>
+            <button id="btn-item-add" class="btn small" type="button">＋ 부품 추가</button>
+            <button id="btn-item-del" class="btn small danger" type="button">이 부품 삭제</button>
           </div>
         </div>
         <div>
@@ -359,7 +339,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
             <button id="btn-csv" class="btn small" type="button">엑셀용 저장 (CSV)</button>
             <button id="btn-copy" class="btn small" type="button">기록 복사</button>
             <button id="btn-import" class="btn small" type="button">PC 프로그램 기록 가져오기</button>
-            <button id="btn-clear" class="btn small danger" type="button">이 품목 기록 모두 지우기</button>
+            <button id="btn-clear" class="btn small danger" type="button">이 부품 기록 모두 지우기</button>
             <input id="file-import" type="file" accept=".json,application/json" hidden>
           </div>
         </div>
@@ -375,8 +355,8 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
 </main>
 
 <dialog id="dlg-item">
-  <h2 id="dlg-item-title">품목</h2>
-  <div class="f"><label for="dlg-name">품목 이름</label><input id="dlg-name" class="field" type="text" maxlength="40" autocomplete="off"></div>
+  <h2 id="dlg-item-title">부품</h2>
+  <div class="f"><label for="dlg-name">부품 이름</label><input id="dlg-name" class="field" type="text" maxlength="40" autocomplete="off"></div>
   <div class="f"><label for="dlg-total">총수량 (개)</label><input id="dlg-total" class="field" type="text" inputmode="numeric" maxlength="10" autocomplete="off" style="text-align:right"></div>
   <p id="dlg-item-err" class="status err" style="margin-bottom:8px"></p>
   <div class="acts">
@@ -432,14 +412,14 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
   };
   let backend = null;
   let listSig = '', logSig = '', showAllLog = false;
-  const RECENT = 5;
+  const RECENT = 5, SLOTS = 8;
 
   try { state.sel = localStorage.getItem(SEL_KEY); } catch (e) { /* 저장소가 없어도 동작 */ }
 
   // ── 저장된 값 다듬기 (다른 기기에서 온 값은 그대로 믿지 않는다) ──
   const normItem = (id, d) => ({
     id,
-    name: d && typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 40) : '품목',
+    name: d && typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 40) : '부품',
     total: d && Number.isFinite(d.total) && d.total >= 1 ? Math.min(Math.round(d.total), MAX_TOTAL) : 8000,
     created: d && Number.isFinite(d.created) ? d.created : 0,
   });
@@ -488,6 +468,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
         fb.onValue(fb.ref(db, '.info/connected'), s => { state.online = !!s.val(); render(); });
       },
       async addItem(data) { const r = fb.push(R('items')); send(fb.set(r, data)); return r.key; },
+      async setItem(id, data) { send(fb.set(R('items/' + id), data)); },
       async updateItem(id, patch) { send(fb.update(R('items/' + id), patch)); },
       async deleteItem(id) { send(fb.remove(R('items/' + id))); },
       async addEntry(data) { const r = fb.push(R('entries')); send(fb.set(r, data)); return r.key; },
@@ -513,6 +494,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     return {
       start() { push(); },
       async addItem(d) { const id = newId(); data.items[id] = d; push(); return id; },
+      async setItem(id, d) { data.items[id] = d; push(); },
       async updateItem(id, p) { if (data.items[id]) Object.assign(data.items[id], p); push(); },
       async deleteItem(id) { delete data.items[id]; push(); },
       async addEntry(d) { const id = newId(); data.entries[id] = d; push(); return id; },
@@ -599,46 +581,53 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     $('loading-text').textContent = state.slow
       ? '아직 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 연결되면 자동으로 나타납니다.'
       : '잠시만 기다려 주세요.';
-    $('side').hidden = !item || state.items.length < 2;
     $('work').hidden = !item;
     if (!item) return;
 
-    // 품목 목록
+    // 부품 칸
     const sig = state.items.map(i => [i.id, i.name, i.total, sumOf(i.id)].join('|')).join('~') + '#' + item.id;
     if (sig !== listSig) {
       listSig = sig;
       const list = $('item-list');
       list.textContent = '';
+      const mk = (cls, text) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; return el; };
+      let doneCount = 0;
       for (const it of state.items) {
         const sum = sumOf(it.id), left = it.total - sum;
+        if (left <= 0) doneCount++;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'item-btn';
+        b.className = 'part' + (left <= 0 ? ' done' : '');
         b.setAttribute('aria-current', it.id === item.id ? 'true' : 'false');
-        const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.name;
-        const lf = document.createElement('span'); lf.className = 'lf';
-        lf.textContent = left > 0 ? '남은 ' + fmt(left) : (left === 0 ? '완료' : '초과 ' + fmt(-left));
-        b.append(nm, lf);
-        b.addEventListener('click', () => selectItem(it.id));
+        b.setAttribute('aria-label', it.name + ', ' + (left > 0 ? '남은 수량 ' + fmt(left) + '개' : '완료'));
+        const lfText = left > 0 ? fmt(left) : '완료';
+        const bar = mk('pbar', '');
+        const fill = document.createElement('i');
+        fill.style.width = (Math.max(0, Math.min(1, it.total > 0 ? sum / it.total : 0)) * 100).toFixed(1) + '%';
+        bar.append(fill);
+        b.append(mk('nm', it.name), mk('lf' + (lfText.length > 7 ? ' long' : ''), lfText), bar,
+          mk('sm', left < 0 ? '초과 ' + fmt(-left) + ' · 총 ' + fmt(it.total) : '누적 ' + fmt(sum) + ' / ' + fmt(it.total)));
+        b.addEventListener('click', () => selectItem(it.id, true));
         list.append(b);
       }
+      if (state.items.length < SLOTS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'part add';
+        b.textContent = '＋ 부품 추가';
+        b.addEventListener('click', addItem);
+        list.append(b);
+      }
+      $('parts-sum').textContent = '완료 ' + doneCount + ' / ' + state.items.length;
     }
 
-    // 숫자판
+    // 고른 부품
     const log = entriesOf(item.id);
     let sum = 0; for (const e of log) sum += e.qty;
     const left = item.total - sum;
     $('item-name').textContent = item.name;
-    $('n-total').textContent = fmt(item.total);
-    $('n-sum').textContent = fmt(sum);
-    $('n-sum-sub').textContent = '(' + pct(sum, item.total) + ')';
-    $('n-left').textContent = fmt(Math.max(0, left));
-    $('n-left').classList.toggle('long', fmt(Math.max(0, left)).length > 7);
-    $('n-left-sub').textContent = left > 0 ? '개 더 만들어야 합니다' : (left === 0 ? '총수량을 모두 채웠습니다' : '총수량보다 ' + fmt(-left) + '개 많습니다');
-    $('tile-left').classList.toggle('done', left <= 0);
-    const f = Math.max(0, Math.min(1, item.total > 0 ? sum / item.total : 0));
-    $('bar-fill').style.width = (f * 100).toFixed(2) + '%';
-    $('bar-fill').classList.toggle('done', left <= 0);
+    $('sel-sum').textContent = (left > 0 ? '남은 ' + fmt(left) : (left === 0 ? '완료' : '초과 ' + fmt(-left)))
+      + ' · 누적 ' + fmt(sum) + ' / 총 ' + fmt(item.total);
 
     const today = dstr(Date.now());
     let todaySum = 0; for (const e of log) if (dstr(e.at) === today) todaySum += e.qty;
@@ -678,16 +667,21 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     }
 
     const lock = state.busy || state.readOnly || state.dead;
-    for (const id of ['btn-add', 'btn-sub', 'btn-item-add', 'btn-item-edit', 'btn-item-del', 'btn-import', 'tile-total']) $(id).disabled = lock;
+    for (const id of ['btn-add', 'btn-sub', 'btn-item-add', 'btn-item-edit', 'btn-item-del', 'btn-import']) $(id).disabled = lock;
     $('btn-undo').disabled = lock || log.length === 0;
     $('btn-clear').disabled = lock || log.length === 0;
   }
 
-  function selectItem(id) {
+  function selectItem(id, tapped) {
     state.sel = id;
     try { localStorage.setItem(SEL_KEY, id); } catch (e) { /* 선택 기억은 편의 기능 */ }
     setStatus('');
     render();
+    if (!tapped) return;
+    // 칸을 누르면 바로 수량을 넣을 수 있게 입력 칸을 보여 준다 (손가락으로 쓰는 기기는 글쇠판을 띄우지 않는다)
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('entry').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    if (matchMedia('(pointer: fine)').matches) $('qty').focus({ preventScroll: true });
   }
 
   // ── 대화 상자 ──
@@ -719,7 +713,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
       $('dlg-item-ok').onclick = () => {
         const nm = $('dlg-name').value.trim();
         const t = parseTotal($('dlg-total').value);
-        if (!nm) { $('dlg-item-err').textContent = '품목 이름을 써 주세요.'; return; }
+        if (!nm) { $('dlg-item-err').textContent = '부품 이름을 써 주세요.'; return; }
         if (t == null) { $('dlg-item-err').textContent = '총수량은 1부터 10,000,000까지의 숫자로 써 주세요.'; return; }
         done({ name: nm.slice(0, 40), total: t });
       };
@@ -748,7 +742,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
 
   function nextName() {
     for (let n = state.items.length + 1; ; n++) {
-      const name = '품목 ' + n;
+      const name = '부품 ' + n;
       if (!state.items.some(i => i.name === name)) return name;
     }
   }
@@ -833,12 +827,12 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
 
   async function addItem() {
     if (state.busy) return;
-    const v = await itemBox('품목 추가', nextName(), 8000);
+    const v = await itemBox('부품 추가', nextName(), 8000);
     if (!v) return;
     run(async () => {
       const id = await backend.addItem({ name: v.name, total: v.total, created: Date.now() });
       selectItem(id);
-      setStatus('‘' + v.name + '’ 품목을 추가했습니다. 총수량 ' + fmt(v.total) + '개');
+      setStatus('‘' + v.name + '’ 부품을 추가했습니다. 총수량 ' + fmt(v.total) + '개');
     });
   }
 
@@ -859,37 +853,38 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     const item = current();
     if (!item || state.busy) return;
     const log = entriesOf(item.id);
-    const ok = await confirmBox('품목 삭제', '‘' + item.name + '’ 품목과 기록 ' + fmt(log.length) + '건을 삭제할까요?\n되돌릴 수 없습니다.', '삭제');
+    const ok = await confirmBox('부품 삭제', '‘' + item.name + '’ 부품과 기록 ' + fmt(log.length) + '건을 삭제할까요?\n되돌릴 수 없습니다.', '삭제');
     if (!ok) return;
     run(async () => {
       let n = 0;
       for (const e of log) { await backend.deleteEntry(e.id); setStatus('지우는 중 ' + (++n) + ' / ' + log.length); }
       await backend.deleteItem(item.id);
       state.sel = null;
-      setStatus('‘' + item.name + '’ 품목을 삭제했습니다.');
+      setStatus('‘' + item.name + '’ 부품을 삭제했습니다.');
     });
   }
 
   function createFirst() {
-    const nm = $('first-name').value.trim() || '품목 1';
     const t = parseTotal($('first-total').value);
     if (t == null) { $('first-total').focus(); return; }
     run(async () => {
-      const id = await backend.addItem({ name: nm.slice(0, 40), total: t, created: Date.now() });
-      selectItem(id);
+      // 정해진 이름표(p1~p8)로 만들어, 두 기기에서 동시에 눌러도 8칸만 생긴다
+      const now = Date.now();
+      for (let i = 1; i <= SLOTS; i++) await backend.setItem('p' + i, { name: '부품 ' + i, total: t, created: now + i });
+      selectItem('p1');
     });
   }
 
   // ── 내보내기·가져오기 ──
   function exportRows() {
     const L = [];
-    L.push(['품목', '총수량', '누적 수량', '남은 수량', '초과 수량', '진행']);
+    L.push(['부품', '총수량', '누적 수량', '남은 수량', '초과 수량', '진행']);
     for (const it of state.items) {
       const s = sumOf(it.id), left = it.total - s;
       L.push([it.name, it.total, s, Math.max(0, left), Math.max(0, -left), pct(s, it.total)]);
     }
     L.push([]);
-    L.push(['품목', '번호', '날짜', '시간', '입력 수량', '누적 수량', '남은 수량', '메모']);
+    L.push(['부품', '번호', '날짜', '시간', '입력 수량', '누적 수량', '남은 수량', '메모']);
     for (const it of state.items) {
       let r = 0;
       entriesOf(it.id).forEach((e, i) => {
@@ -945,7 +940,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     const text = exportText();
     try {
       await navigator.clipboard.writeText(text);
-      setStatus('모든 품목의 기록을 복사했습니다. 엑셀에 붙여 넣을 수 있습니다.');
+      setStatus('모든 부품의 기록을 복사했습니다. 엑셀에 붙여 넣을 수 있습니다.');
     } catch (e) {
       $('dlg-text-area').value = text;
       openDialog($('dlg-text'));
@@ -958,9 +953,9 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
     let src;
     try { src = JSON.parse(await file.text()); } catch (e) { setStatus('파일을 읽지 못했습니다. ‘수량 기록.json’ 파일이 맞는지 확인해 주세요.', true); return; }
     const list = src && Array.isArray(src.Items) ? src.Items : null;
-    if (!list || !list.length) { setStatus('가져올 품목이 없습니다. PC 프로그램의 ‘수량 기록.json’ 파일을 골라 주세요.', true); return; }
+    if (!list || !list.length) { setStatus('가져올 부품이 없습니다. PC 프로그램의 ‘수량 기록.json’ 파일을 골라 주세요.', true); return; }
     const plan = list.map(it => ({
-      name: (typeof it.Name === 'string' && it.Name.trim() ? it.Name.trim() : '품목').slice(0, 40),
+      name: (typeof it.Name === 'string' && it.Name.trim() ? it.Name.trim() : '부품').slice(0, 40),
       total: Number.isFinite(it.Total) && it.Total >= 1 ? Math.min(Math.round(it.Total), MAX_TOTAL) : 8000,
       log: (Array.isArray(it.Log) ? it.Log : []).filter(e => e && Number.isFinite(e.Qty) && e.Qty !== 0).map(e => ({
         qty: Math.round(e.Qty),
@@ -969,7 +964,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
       })),
     }));
     const count = plan.reduce((a, p) => a + p.log.length, 0);
-    const ok = await confirmBox('PC 프로그램 기록 가져오기', '품목 ' + plan.length + '개와 기록 ' + fmt(count) + '건을 새 품목으로 추가합니다.\n지금 있는 품목과 기록은 그대로 둡니다.', '가져오기');
+    const ok = await confirmBox('PC 프로그램 기록 가져오기', '부품 ' + plan.length + '개와 기록 ' + fmt(count) + '건을 새 부품으로 추가합니다.\n지금 있는 부품과 기록은 그대로 둡니다.', '가져오기');
     if (!ok) return;
     run(async () => {
       let n = 0, base = Date.now(), first = null;
@@ -985,7 +980,7 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
         }
       }
       if (first) selectItem(first);
-      setStatus('품목 ' + plan.length + '개, 기록 ' + fmt(count) + '건을 가져왔습니다.');
+      setStatus('부품 ' + plan.length + '개, 기록 ' + fmt(count) + '건을 가져왔습니다.');
     });
   }
 
@@ -996,7 +991,6 @@ dialog textarea { width: 100%; height: 180px; font: 13px/1.4 ui-monospace, Conso
   $('btn-clear').addEventListener('click', clearLog);
   $('btn-item-add').addEventListener('click', addItem);
   $('btn-item-edit').addEventListener('click', editItem);
-  $('tile-total').addEventListener('click', editItem);
   $('btn-item-del').addEventListener('click', deleteItem);
   $('first-go').addEventListener('click', createFirst);
   $('btn-copy').addEventListener('click', copyAll);
